@@ -40,10 +40,10 @@ These metadata fields are not currently used for anything, except to keep the co
 
 * **`mathjax`**: JS code to be injected as a MathJax config script, allowing you to patch MathJax or tweak its settings before the initial math typeset pass.  Note that, at this early stage, jQuery and the SE framework may not be ready yet, so you should use native JavaScript for any DOM manipulation you may need to do here.
 
-### Other supported attributes:
+To be useful, a fix needs to contain at least one of the four properties above.  Technically, that's all that's needed, although you should still specify at least a title and a URL too.
+
+### Site filter regexps:
 
 * **`sites`**: A regular expression which needs to match against `location.hostname` for the fix to be applied.  Useful for site-specific fixes.
 
 * **`exclude`**: Same as `sites`, except that the fix will *not* be applied if this regexp matches the hostname.  If both `sites` and `exclude` are given and match, `exclude` wins.
-
-At a minimum, a valid fix should contain a title, a URL and at least one of the CSS / JS fields.
