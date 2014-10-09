@@ -34,7 +34,9 @@ These metadata fields are not currently used for anything, except to keep the co
 
 * **`css`**: A snippet of CSS code in a string, to be injected into the page as soon as it begins to load.  Note that, due to the early injection, CSS rules specified here will normally be overridden by conflicting SE CSS rules of equal precedence; thus, specificity hacks like prepending `body` to selectors may sometimes be necessary.
 
-* **`script`**: A JavaScript function to be injected to the page and executed using the `StackExchange.ready()` mechanism, after the DOM, jQuery and the Stack Exchange JS framework have finished loading.  (On SE chat, which doesn't have the standard SE JS framework, these scripts are executed using `jQuery.ready()` instead.)  This is where most non-CSS fixes do their work. 
+  If a fix can be implemented using pure CSS, it usually should be.  Note that CSS fixes may be applied even if the user has disabled JavaScript for the page (or even if a bug causes the SE JS framework to crash), so fixes containing both CSS and JavaScript should be designed to degrade gracefully if only the CSS portion is applied.
+
+* **`script`**: A JavaScript function to be injected to the page and executed using the `StackExchange.ready()` mechanism after the DOM, jQuery and the Stack Exchange JS framework have finished loading.  (On SE chat, which doesn't have the standard SE JS framework, these scripts are executed using `jQuery.ready()` instead.)  This is where most non-CSS fixes do their work. 
 
 * **`early`**: Same as `script`, except that any JS code given here will be injected and executed immediately after the `soupInit` function.  Note that this happens *before* the DOM is fully built up and before any page JS is executed.  Thus, pretty much the only useful thing you can do here is attach early event handlers to `window` or `document` to catch events generated while the page is loading.
 
