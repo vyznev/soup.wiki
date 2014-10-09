@@ -40,7 +40,7 @@ These metadata fields are not currently used for anything, except to keep the co
 
 * **`early`**: Same as `script`, except that any JS code given here will be injected and executed immediately after the `soupInit` function.  Note that this happens *before* the DOM is fully built up and before any page JS is executed.  Thus, pretty much the only useful thing you can do here is attach early event handlers to `window` or `document` to catch events generated while the page is loading.
 
-* **`mathjax`**: JS code to be injected as a MathJax config script, allowing you to patch MathJax or tweak its settings before the initial math typeset pass.  Note that, at this early stage, jQuery and the SE framework may not be ready yet, so you should use native JavaScript for any DOM manipulation you may need to do here.
+* **`mathjax`**: JS code to be injected as a MathJax config script, allowing you to patch MathJax or tweak its settings before the initial math typeset pass.  Note that, at this early stage, jQuery and the SE framework may not be ready yet, so you should use native JavaScript for any DOM manipulation you may need to do here.  On sites that don't use MathJax, the code will be injected but will never run.
 
 To be useful, a fix needs to contain at least one of the four properties above.  Technically, that's all that's needed, although you should still specify at least a title and a URL too.
 
