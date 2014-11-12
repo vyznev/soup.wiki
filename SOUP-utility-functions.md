@@ -4,8 +4,6 @@ Note that this "API" is not set in stone, and may be changed in future SOUP vers
 
 BTW, checking for the existence of `window.SOUP` is the recommended way of detecting whether SOUP is enabled on a page, should you wish to do so for some reason.
 
-> **FIXME:** This page is incomplete.  There are still plenty of utility methods left to document.
-
 ## Informational properties
 
 These properties should generally be considered read-only, although there's nothing actually stopping you from changing them.  Most of these properties are available to all fix JS code, but a few are only defined during the late setup stage, and so are not available to code running in the `early` or `mathjax` phases.
@@ -50,6 +48,10 @@ Runs the function `code` with the arguments given in the array `args` inside a `
 
 This method is used internally by SOUP to execute all script JS code, with the fix ID as the key.  Thus, a single crashed fix will not break the rest of SOUP (or the whole page).  Most SOUP utility methods that accept callback functions also invoke them using this method.  If your script includes some asynchronous callback code that runs in a context that doesn't already catch and log exceptions, it's highly recommended that you either use `SOUP.try()` or implement your own error handling with a `try` / `catch` block.
 
+### `SOUP.ready( key, code )`
+
+Adds the function `code` to an internal queue (`SOUP.readyQueue`), to be executed (via `SOUP.try()`) when the DOM and jQuery (and the Stack Exchange framework, if available on the page) have loaded.  Used internally by SOUP to run fix JS code; you probably don't need to call this yourself (except maybe from an `early` fix).  If you do, note that the keys need to be unique.
+
 ### `SOUP.forEachTextNode( where, code )`
 
 Runs the callback function `code` for each DOM text node within the elements selected by jQuery `$(where)`.  Note that the callback is *not* automatically wrapped in a `try` block.
@@ -62,18 +64,6 @@ This method is useful for filtering text on the page.  For example, to replace a
 	} );
 
 (Obviously, this would be a *very silly* thing to do in a real fix.)  See `SOUP.addContentFilter()` for how to apply the replacement also to dynamically loaded content.
-
-## Internal methods
-
-These methods are mostly intended for internal use by the SOUP framework.  You could call them yourself, but there's generally little point in doing so.
-
-### `SOUP.ready( key, code )`
-
-Adds the function `code` to an internal queue (`SOUP.readyQueue`), to be executed (via `SOUP.try()`) when the DOM and jQuery (and the Stack Exchange framework, if available on the page) have loaded.  Used internally by SOUP to run fix JS code; you probably don't need to call this yourself (except maybe from an `early` fix).  Note that the keys should be unique.
-
-### `SOUP.runReadyQueue()`
-
-Actually runs the functions queued using `SOUP.ready()`.  Invoked via `StackExchange.ready()`, or, if not available, `jQuery.ready()`.  Don't call this yourself.
 
 ## Hook methods
 
