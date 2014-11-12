@@ -34,6 +34,10 @@ True if this SE site is in (public or private) beta.  Useful for fixes that are 
 
 The current user reputation, as indicated in the top bar, or zero if the user is not logged in.  Not (currently) updated on live rep changes, although in principle that might be possible.
 
+### `SOUP.isReady`
+
+Set to true at the end of the SOUP late setup.
+
 ## General utility methods
 
 ### `SOUP.log( ... )`
@@ -46,6 +50,19 @@ Runs the function `code` with the arguments given in the array `args` inside a `
 
 This method is used internally by SOUP to execute all script JS code, with the fix ID as the key.  Thus, a single crashed fix will not break the rest of SOUP (or the whole page).  Most SOUP utility methods that accept callback functions also invoke them using this method.  If your script includes some asynchronous callback code that runs in a context that doesn't already catch and log exceptions, it's highly recommended that you either use `SOUP.try()` or implement your own error handling with a `try` / `catch` block.
 
+### `SOUP.forEachTextNode( where, code )`
+
+Runs the callback function `code` for each DOM text node within the elements selected by jQuery `$(where)`.  Note that the callback is *not* automatically wrapped in a `try` block.
+Within the callback function, `this` is set to the text node being processed.  Use `this.nodeValue` to access the actual text contained in the node.
+
+This method is useful for filtering text on the page.  For example, to replace all occurrences of `"foo"` on the page with `"bar"`, you could use:
+
+	SOUP.forEachTextNode( document, function () {
+		this.nodeValue = this.nodeValue.replace( /foo/g, 'bar' );
+	} );
+
+(Obviously, this would be a *very silly* thing to do in a real fix.)  See `SOUP.addContentFilter()` for how to apply the replacement also to dynamically loaded content.
+
 ## Internal methods
 
 These methods are mostly intended for internal use by the SOUP framework.  You could call them yourself, but there's generally little point in doing so.
@@ -57,3 +74,71 @@ Adds the function `code` to an internal queue (`SOUP.readyQueue`), to be execute
 ### `SOUP.runReadyQueue()`
 
 Actually runs the functions queued using `SOUP.ready()`.  Invoked via `StackExchange.ready()`, or, if not available, `jQuery.ready()`.  Don't call this yourself.
+
+## Hook methods
+
+These utility methods are used to execute asynchronous callback functions ("hooks") when certain events, such as AJAX requests, editor preview updates, new chat posts or other things happen.  Most SOUP JS fixes make use of these methods, if only to ensure that fixes are properly applied to new content loaded via AJAX.
+
+### `SOUP.addEditorCallBack( code )`
+
+A fairly low-level wrapped for `StackExchange.MarkdownEditor.creationCallbacks.add( code )`, which executes `code` when a new Markdown editor instance is created.  Does nothing if the SE Markdown editor framework is not available.  Remember to wrap any non-trivial callback code in a `try` block (or use `SOUP.try()`) to avoid breaking the editor if your code fails.
+
+The `code` function is passed two parameters:
+
+* `editor`: the Markdown editor object itself; use `editor.getConverter()` to access the Markdown converter.  See the [wmd.js source code](http://dev.stackoverflow.com/content/Js/wmd.en.js) for more information on what you can do with these objects.
+
+* `postfix`: a string appended to all the DOM IDs of elements corresponding to this editor instance; needed to correctly support multiple editors per page.  May be empty.  Use e.g. `$("#wmd-preview" + postfix)` to access the preview pane for this editor.
+
+This method is used internally by `SOUP.hookEditPreview()`, which provides a slightly high-level interface (and also shows an example of how to write callbacks for this method).
+
+### `SOUP.hookEditPreview( code )`
+
+Runs the callback function `code` whenever the Markdown editor preview pane is updated.  The callback function is passed the same two parameters (`editor` and `postfix`) as for `SOUP.addEditorCallBack()`.  In particular, the preview pane can be accessed using jQuery as `$("#wmd-preview" + postfix)`.
+
+### `SOUP.hookAjax( regex, code, delay )`
+
+Runs `code` whenever an AJAX request to a URL matching the regular expression `regex` completes.  The code is executed either immediately *after* SE code has processed the AJAX response, or, optionally, after `delay` milliseconds.  The code is automatically wrapped in a `try` block to catch and log errors.
+
+This method is implemented using jQuery [`.ajaxComplete()`](http://api.jquery.com/ajaxcomplete/), and the callback code is passed the same three parameters as `.ajaxComplete()` handlers:
+
+* `event`: the jQuery `ajaxComplete` Event object.
+* `xhr`: the [jqXHR object](http://api.jquery.com/jQuery.ajax/#jqXHR), which extends the browser's native XMLHTTPRequest object.  For JSON requests, the returned data can be obtained using `$.parseJSON( xhr.responseText )`.
+* `settings`: the options passed to the jQuery `.ajax()` call used to make this request.  The `settings.url` property contains the URL the request was made to (and which `regex` is matched against).
+
+The network tab in Firefox / Chrome developer tools is useful for seeing when and to which URLs AJAX requests are made, and what the returned data looks like.  When writing regexps, note that SE AJAX requests typically use relative URLs that begin with a slash, e.g. `/review/next-task`.
+
+This method is used internally by many other SOUP hook methods.  For convenience, this method returns the object used to store the hook internally (in the `SOUP.ajaxHooks` array), which simply contains properties named `regex`, `code` and `delay` that store the respective parameters.  A fairly common idiom (somewhat obsoleted by `SOUP.addContentFilter()`) for running some code both immediately and after certain AJAX events is:
+
+    SOUP.hookAjax( ... ).code();
+
+### `SOUP.addContentFilter( filter, key, where, events )`
+
+A high-level hook method intended for fixes that filter or otherwise modify content on the page.  The callback function `filter` is called (using `SOUP.try()` with the given `key` string) whenever any of the following named events occur:
+
+* `"load"`: immediately,
+* `"post"`: when a new post is loaded via AJAX,
+* `"comments"`: when new comments are loaded via AJAX,
+* `"preview"`: when the Markdown editor preview is updated, or
+* `"chat"`: when one or more new messages are received in chat.
+
+If the optional `events` array is given, the filter is only triggered for those events listed in the array.  Otherwise, by default, it is triggered for all events.  New event types may be added in the future.
+
+The filter callback is passed a single argument `where`, which is a jQuery selector string, jQuery element set or DOM node containing the new content.  All these can be converted into a jQuery element set using `$(where)`.  For the `"load"` pseudo-event, the `where` argument defaults to `document`, but may be overridded by the optional parameter of the same name in the `SOUP.addContentFilter()` call.
+
+Note that there's no guarantee that the elements in `$(where)` contain *only* new content; some of it might have been processed before by the same filter.  (This is particularly true for chat, where the whole chat content area is currently re-filtered every time a new message arrives.)  Thus, filters should be *idempotent*, in the sense that running them twice or more should have the same effect as running them only once.
+
+Tip: The `SOUP.forEachTextNode()` utility method is useful for implementing content filters that modify text on the page.  A basic code snippet for replacing all occurrences of `"foo"` on the page with `"bar"` would look like this:
+
+	SOUP.addContentFilter( function (where) {
+		SOUP.forEachTextNode( where, function () {
+			this.nodeValue = this.nodeValue.replace( /foo/g, 'bar' );
+		} );
+	}, 'example content filter' );
+
+### `SOUP.hookChat( code, key )`
+
+A low-level interface for monitoring incoming chat events, whether delivered over AJAX or WebSockets.  The callback function `code` is executed (using `SOUP.try()` with the given `key`) whenever a new chat event arrives, and is passed the following arguments:
+
+* `data`: the JSON string containing the delivered data.  Use `$.parseJSON(data)` to decode it.  See [this meta.SE thread](http://meta.stackexchange.com/q/218343/174699) for some reverse-engineered information on the structure and meaning of this data.
+* `source`: a string, either `"ajax"` or `"websocket"`, identifying the source of this data.
+* `url` (for events delivered over AJAX only): the URL of the AJAX endpoint this data was requested from.  Note that, besides normal chat events, SOUP also captures some other chat-related AJAX requests that seem to use a slightly different data format.  This parameter may be useful for telling them apart.
