@@ -24,3 +24,7 @@ So you've found an issue that you think could be fixed in SOUP?  Here's what you
 * Don't apply your fix to pages that don't need it. If your fix only needs to run on specific sites, specify it in the metadata.  If it only applies to certain pages on the site, check `location.pathname` in your code.
 * Normal fix JS code *can* assume that jQuery is available.  However, the `StackExchange` object may not be, or it may be a stripped-down version.  Check for it.
 * Use `try` liberally, and log exceptions instead of letting them propagate out of your code.  Note that SOUP fix code is automatically wrapped in a `try` block, but you still need to do this yourself for things like event handlers and callbacks.
+
+**Use the [[SOUP helper methods|SOUP utility functions]].**
+
+**Become familiar with the Stack Exchange JS code** and the features it provides, especially those exposed via the `window.StackExchange` object.  Note that the un-minified source code can be accessed by replacing the host name `cdn.sstatic.net` in the script URL with `cdn-dev.sstatic.net`, [like this](http://cdn-dev.sstatic.net/Js/full.en.js).
