@@ -8,7 +8,7 @@ So you've found an issue that you think could be fixed in SOUP?  Here's what you
 
 3. Do you think you can [[write the fix yourself|Adding a new fix]]?  If so, great!  Keep reading...  Otherwise, **add the issue to the [wish list](http://stackapps.com/a/4489).**
 
-4. **[[write the fix yourself|Write the fix.]]**  Most user script managers will let you edit an installed user script locally, so that's one easy way to do it.  Or you can clone the [SOUP repo](https://github.com/vyznev/soup) from GitHub and work from there.
+4. **[[Write the fix.|Adding a new fix]]**  Most user script managers will let you edit an installed user script locally, so that's one easy way to do it.  Or you can clone the [SOUP repo](https://github.com/vyznev/soup) from GitHub and work from there.
 
    (Tip: you can install user scripts from `file://` URLs, although for Chrome / Tampermonkey you first need to grant Tampermonkey access to `file://` URLs in Chrome extension preferences.)
 
