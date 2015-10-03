@@ -55,12 +55,12 @@ Adds the function `code` to an internal queue (`SOUP.readyQueue`), to be execute
 ### `SOUP.forEachTextNode( where, code )`
 
 Runs the callback function `code` for each DOM text node within the elements selected by jQuery `$(where)`.  Note that the callback is *not* automatically wrapped in a `try` block.
-Within the callback function, `this` is set to the text node being processed.  Use `this.nodeValue` to access the actual text contained in the node.
+Within the callback function, `this` is set to the text node being processed.  The text contained in the node is passed as an argument to the callback, and any text returned by the callback will replace the content of the node. 
 
 This method is useful for filtering text on the page.  For example, to replace all occurrences of `"foo"` on the page with `"bar"`, you could use:
 
-	SOUP.forEachTextNode( document, function () {
-		this.nodeValue = this.nodeValue.replace( /foo/g, 'bar' );
+	SOUP.forEachTextNode( document, function ( text ) {
+		return text.replace( /foo/g, 'bar' );
 	} );
 
 (Obviously, this would be a *very silly* thing to do in a real fix.)  See `SOUP.addContentFilter()` for how to apply the replacement also to dynamically loaded content.
@@ -89,11 +89,12 @@ Runs the callback function `code` whenever the Markdown editor preview pane is u
 
 Runs `code` whenever an AJAX request to a URL matching the regular expression `regex` completes.  The code is executed either immediately *after* SE code has processed the AJAX response, or, optionally, after `delay` milliseconds.  The code is automatically wrapped in a `try` block to catch and log errors.
 
-This method is implemented using jQuery [`.ajaxComplete()`](http://api.jquery.com/ajaxcomplete/), and the callback code is passed the same three parameters as `.ajaxComplete()` handlers:
+This method is implemented using jQuery [`.ajaxComplete()`](http://api.jquery.com/ajaxcomplete/), and the callback code is passed the same three parameters as `.ajaxComplete()` handlers, plus one extra parameter `match`:
 
 * `event`: the jQuery `ajaxComplete` Event object.
 * `xhr`: the [jqXHR object](http://api.jquery.com/jQuery.ajax/#jqXHR), which extends the browser's native XMLHTTPRequest object.  For JSON requests, the returned data can be obtained using `$.parseJSON( xhr.responseText )`.
 * `settings`: the options passed to the jQuery `.ajax()` call used to make this request.  The `settings.url` property contains the URL the request was made to (and which `regex` is matched against).
+* `match`: the result of matching `regex` against `settings.url`, as returned by [`RegExp.exec()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp/exec).
 
 The network tab in Firefox / Chrome developer tools is useful for seeing when and to which URLs AJAX requests are made, and what the returned data looks like.  When writing regexps, note that SE AJAX requests typically use relative URLs that begin with a slash, e.g. `/review/next-task`.
 
@@ -106,22 +107,31 @@ This method is used internally by many other SOUP hook methods.  For convenience
 A high-level hook method intended for fixes that filter or otherwise modify content on the page.  The callback function `filter` is called (using `SOUP.try()` with the given `key` string) whenever any of the following named events occur:
 
 * `"load"`: immediately,
-* `"post"`: when a new post is loaded via AJAX,
+* `"post"`: when a new post is loaded via AJAX (may also include comments),
 * `"comments"`: when new comments are loaded via AJAX,
-* `"preview"`: when the Markdown editor preview is updated, or
-* `"chat"`: when one or more new messages are received in chat.
+* `"preview"`: when the Markdown editor preview is updated,
+* `"chat"`: when one or more new messages are received in chat, or
+* `"usercard"`: when the mouse is hovered over a user card, causing the card to be expanded.
 
 If the optional `events` array is given, the filter is only triggered for those events listed in the array.  Otherwise, by default, it is triggered for all events.  New event types may be added in the future.
 
-The filter callback is passed a single argument `where`, which is a jQuery selector string, jQuery element set or DOM node containing the new content.  All these can be converted into a jQuery element set using `$(where)`.  For the `"load"` pseudo-event, the `where` argument defaults to `document`, but may be overridded by the optional parameter of the same name in the `SOUP.addContentFilter()` call.
+The filter callback is passed a single argument `where`, which is a jQuery selector string, jQuery element set or DOM node containing the new content.  All these can be converted into a jQuery element set using `$(where)`.  A useful idiom for only applying the filter to elements matching a certain selector within the updated content is:
 
-Note that there's no guarantee that the elements in `$(where)` contain *only* new content; some of it might have been processed before by the same filter.  (This is particularly true for chat, where the whole chat content area is currently re-filtered every time a new message arrives.)  Thus, filters should be *idempotent*, in the sense that running them twice or more should have the same effect as running them only once.
+    var nodes = $(where).filter(selector).add( $(selector, where) );
+
+This gives you a jQuery result set containing all the nodes matching `selector` that either match `where` or are descendants of nodes matching `where`.
+
+For the `"load"` pseudo-event, the `where` argument defaults to `document`, but may be overridded by the optional parameter of the same name in the `SOUP.addContentFilter()` call.
+
+> **Note:** For historical reasons, the optional third and fourth parameters to `SOUP.addContentFilter()` are inconveniently ordered &mdash; many callers will want to select which events to handle, but have no need to override the default `where` value for `"load"` events.  Such callers should pass `null` as the third parameter to `SOUP.addContentFilter()`.
+
+Note that there's no guarantee that the elements in `$(where)` contain *only* new content; some of it might have been processed before by the same filter.  Thus, filters should be *idempotent*, in the sense that running them twice or more should have the same effect as running them only once.
 
 Tip: The `SOUP.forEachTextNode()` utility method is useful for implementing content filters that modify text on the page.  A basic code snippet for replacing all occurrences of `"foo"` on the page with `"bar"` would look like this:
 
 	SOUP.addContentFilter( function (where) {
-		SOUP.forEachTextNode( where, function () {
-			this.nodeValue = this.nodeValue.replace( /foo/g, 'bar' );
+		SOUP.forEachTextNode( where, function (text) {
+			return text.replace( /foo/g, 'bar' );
 		} );
 	}, 'example content filter' );
 
@@ -132,3 +142,28 @@ A low-level interface for monitoring incoming chat events, whether delivered ove
 * `data`: the JSON string containing the delivered data.  Use `$.parseJSON(data)` to decode it.  See [this meta.SE thread](http://meta.stackexchange.com/q/218343/174699) for some reverse-engineered information on the structure and meaning of this data.
 * `source`: a string, either `"ajax"` or `"websocket"`, identifying the source of this data.
 * `url` (for events delivered over AJAX only): the URL of the AJAX endpoint this data was requested from.  Note that, besides normal chat events, SOUP also captures some other chat-related AJAX requests that seem to use a slightly different data format.  This parameter may be useful for telling them apart.
+
+### `SOUP.subscribeToQuestion( code, key )`
+
+This method lets fixes hook into the `StackExchange.realtime` WebSocket-based notification system, which is used to report new posts, edits and comments and for live update of post scores and answer accept status.  The callback function `code` is executed (using `SOUP.try()` with the given `key`) whenever a new realtime notification for the currently viewed question arrives.
+
+The callback code receives a single argument, `data`, containing the parsed JSON content of the notification.  The `data.a` property indicates the type of action the notification is about:
+
+* `"score"`: a post was up- or downvoted,
+* `"comment-add"`: new comments were added to a post,
+* `"answer-add"`: a new answer was posted,
+* `"accept"`: an answer was accepted,
+* `"unaccept"`: an answer was unaccepted,
+* `"post-edit"`: a post was edited.
+
+Depending on the type of the action, various other properties may be present in the JSON data:
+
+* `data.acctid`: the ID of the user who performed the action, apparently present for all actions.
+* `data.answerid`: for `"answer-add"`, `"accept"` and `"unaccept"` actions, the ID of the answer that was added or (un)accepted.
+* `data.id`: for `"score"`, `"comment-add"` and `"post-edit"` actions, the ID of the post (question or answer) the action affects.
+* `data.commentid`: for `"comment-add"` actions, the ID of the comment that was posted.
+* `data.score`: for `"score"` actions, the new score of the post.
+
+(Note: The information above about the notification JSON format is based on live observations and on the SE realtime code included in [full.en.js](http://cdn-dev.sstatic.net/Js/full.en.js), and of course is subject to change by SE without notice.)
+
+> **TODO:** There isn't yet any SOUP method for hooking into other `StackExchange.realtime` streams, like the topbar stream used to report new inbox notifications and achievements.  This could be added if and when needed.
