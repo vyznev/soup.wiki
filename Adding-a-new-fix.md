@@ -38,14 +38,22 @@ These metadata fields are not currently used for anything, except to keep the co
 
 * **`script`**: A JavaScript function to be injected to the page and executed using the `StackExchange.ready()` mechanism after the DOM, jQuery and the Stack Exchange JS framework have finished loading.  (On SE chat, which doesn't have the standard SE JS framework, these scripts are executed using `jQuery.ready()` instead.)  This is where most non-CSS fixes do their work. 
 
-* **`early`**: Same as `script`, except that any JS code given here will be injected and executed immediately after the `soupInit` function.  Note that this happens *before* the DOM is fully built up and before any page JS is executed.  Thus, pretty much the only useful thing you can do here is attach early event handlers to `window` or `document` to catch events generated while the page is loading.
+* **`early`**: Same as `script`, except that any JS code given here will be injected and executed immediately after the `soupInit` function.  Note that this (usually) happens *before* the DOM is fully built up and before any page JS is executed.  Thus, pretty much the only useful thing you can do here is attach early event handlers to `window` or `document` to catch events generated while the page is loading.
 
 * **`mathjax`**: JS code to be injected as a MathJax config script, allowing you to patch MathJax or tweak its settings before the initial math typeset pass.  Note that, at this early stage, jQuery and the SE framework may not be ready yet, so you should use native JavaScript for any DOM manipulation you may need to do here.  On sites that don't use MathJax, the code will be injected but will never run.
 
-To be useful, a fix needs to contain at least one of the four properties above.  Technically, that's all that's needed, although you should still specify at least a title and a URL too.
+* **`jqinit`**: JS code to be executed as soon as SOUP detects that jQuery has loaded.  Useful for fixes that need to patch jQuery functions.
+
+To be useful, a fix needs to contain at least one of the five properties above.  Technically, that's all that's needed, although you should still specify at least a title and a URL too.
+
+The normal execution order of the different JS sections is `early` &rarr; (`mathjax`) &rarr; `jqinit` &rarr; `script`.  This is not 100% reliable, however.  In particular, MathJax init code might get called long after other scripts have run if MathJax loading is delayed for some reason.  Also, some user script managers may fail to properly implement `@run-at document-start`, in which case *all* fixes might get delayed until after the page has already fully loaded.  (This can also happen if the user has SOUP disabled and re-enables it while viewing a page.)
 
 ### Site filter regexps:
 
 * **`sites`**: A regular expression which needs to match against `location.hostname` for the fix to be applied.  Useful for site-specific fixes.
 
 * **`exclude`**: Same as `sites`, except that the fix will *not* be applied if this regexp matches the hostname.  If both `sites` and `exclude` are given and match, `exclude` wins.
+
+* **`path`**: Same as `sites`, but matched against `location.pathname` instead.  Useful for fixes that only affect specific parts of the site, such as review.
+
+These properties can be used to control which sites and pages the fix is applied to.  A fix that fails one of these filters will be skipped, and none of its CSS or JS parts will be applied.
