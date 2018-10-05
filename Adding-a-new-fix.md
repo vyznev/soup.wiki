@@ -11,7 +11,7 @@ To add a new fix to SOUP, you need to add an entry into the `fixes` list.  A sim
 				" border: 1px solid red; margin: 5px 0 }"
 	};
 
-Each fix needs a unique identifier (like `hello_world` above).  By convention, the identifiers are based on the URL of the fix, which normally points to a bug report or a feature request describing the issue on [Meta Stack Exchange](http://meta.stackexchange.com) or on one of the per-site metas.
+Each fix needs a unique identifier (like `hello_world` above).  By convention, the identifiers are based on the URL of the fix, which normally points to a bug report or a feature request describing the issue on [Meta Stack Exchange](https://meta.stackexchange.com) or on one of the per-site metas.
 
 Specifically, the identifier usually is:
 
