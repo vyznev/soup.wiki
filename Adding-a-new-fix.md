@@ -15,8 +15,8 @@ Each fix needs a unique identifier (like `hello_world` above).  By convention, t
 
 Specifically, the identifier usually is:
 
-* for issues reported on Meta Stack Exchange, `mse` followed by the question ID number of the report (e.g. `mse123456`), or
-* for issues reported on one of the per-site metas, the site host name followed by the question ID there (e.g. `math12345` for a report on [Meta Mathematics Stack Exchange](http://meta.math.stackexchange.com)).
+* for issues reported on [Meta Stack Exchange](https://meta.stackexchange.com) or [Meta Stack Overflow](https://meta.stackoverflow.com), `mse` or `mso` followed by the question ID number of the report (e.g. `mse123456`), or
+* for issues reported on one of the other per-site metas, the site host name followed by the question ID there (e.g. `math12345` for a report on [Meta Mathematics Stack Exchange](https://math.meta.stackexchange.com)).
 
 The JS object literal encoding the fix may contain the following properties:
 
