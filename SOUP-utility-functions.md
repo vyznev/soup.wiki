@@ -6,7 +6,7 @@ BTW, checking for the existence of `window.SOUP` is the recommended way of detec
 
 ## Informational properties
 
-These properties should generally be considered read-only, although there's nothing actually stopping you from changing them.  Most of these properties are available to all fix JS code, but a few are only defined during the late setup stage, and so are not available to code running in the `early` or `mathjax` phases.
+These properties should generally be considered read-only, although there's nothing actually stopping you from changing them.  Most of these properties are available to all fix JS code, but a few are only defined during the late setup stage, and so are not available to code running in the `early`, `jqinit` or `mathjax` phases.
 
 A lot of useful information can also be found in the non-SOUP `window.StackExchange` global object, especially under `StackExchange.options`.  Note that, in some cases (like on chat), this object may not be available, or may lack some of its usual features.  If your fix code requires it, make sure to check for its existence first.
 
@@ -14,11 +14,11 @@ A lot of useful information can also be found in the non-SOUP `window.StackExcha
 
 True if this page is on Stack Exchange chat (i.e. on chat.stackexchange.com, chat.meta.stackexchange.com or chat.stackoverflow.com), false otherwise.  Useful for enabling features that only apply to chat, or that should not be applied to chat.
 
-For fixes that *only* need to run on chat (or that should never run on chat), you should use the `sites` and `exclude` [[Adding a new fix#Metadata fields|fix metadata fields]] instead.  When writing fixes that should run on both chat and the Q&A sites, keep in mind that the JavaScript environment differs in many ways.
+For fixes that *only* need to run on chat (or that should never run on chat), you should use the `sites` and `exclude` [[fix metadata fields|Adding a new fix#Metadata fields]] instead.  When writing fixes that should run on both chat and the Q&A sites, keep in mind that the JavaScript environment differs in many ways.
 
 ### `SOUP.isMeta`
 
-True if this page is on a meta site (either meta.stackexchange.com or one of the per-site metas).  As with `SOUP.isChat`, restricting fixed to or excluding them from meta sites is better done with [[Adding a new fix#Metadata fields|fix metadata]], but this property can still be useful for toggling meta-specific features inside a fix.
+True if this page is on a meta site (either meta.stackexchange.com or one of the per-site metas).  As with `SOUP.isChat`, restricting fixes to or excluding them from meta sites is better done with [[fix metadata|Adding a new fix#Metadata fields]], but this property can still be useful for toggling meta-specific features inside a fix.
 
 ### `SOUP.isMobile` (set in late setup)
 
@@ -26,11 +26,7 @@ True if this page is using the mobile web view.  Note that mobile mode may be to
 
 ### `SOUP.isBeta` (set in late setup)
 
-True if this SE site is in (public or private) beta.  Useful for fixes that are specific to the meta design, or which only apply to users with specific privileges (together with `SOUP.userRep`), since the rep thresholds are lower on beta sites.  However, note that rep thresholds are actually customizable on a per-site basis, and some graduated sites may also have lowered thresholds for some privileges.
-
-### `SOUP.userRep` (set in late setup)
-
-The current user reputation, as indicated in the top bar, or zero if the user is not logged in.  Not (currently) updated on live rep changes, although in principle that might be possible.
+True if this SE site is in (public or private) beta.  Useful for fixes that are specific to the meta design, or which only apply to users with specific privileges (together with `StackExchange.options.user.rep`), since the rep thresholds are lower on beta sites.  However, note that rep thresholds are actually customizable on a per-site basis, and some graduated sites may also have lowered thresholds for some privileges.
 
 ### `SOUP.isReady`
 
@@ -75,7 +71,7 @@ A fairly low-level wrapped for `StackExchange.MarkdownEditor.creationCallbacks.a
 
 The `code` function is passed two parameters:
 
-* `editor`: the Markdown editor object itself; use `editor.getConverter()` to access the Markdown converter.  See the [wmd.js source code](http://dev.stackoverflow.com/content/Js/wmd.en.js) for more information on what you can do with these objects.
+* `editor`: the Markdown editor object itself; use `editor.getConverter()` to access the Markdown converter.  See the [wmd.js source code](https://cdn-dev.sstatic.net/Js/wmd.en.js) for more information on what you can do with these objects.
 
 * `postfix`: a string appended to all the DOM IDs of elements corresponding to this editor instance; needed to correctly support multiple editors per page.  May be empty.  Use e.g. `$("#wmd-preview" + postfix)` to access the preview pane for this editor.
 
@@ -89,10 +85,10 @@ Runs the callback function `code` whenever the Markdown editor preview pane is u
 
 Runs `code` whenever an AJAX request to a URL matching the regular expression `regex` completes.  The code is executed either immediately *after* SE code has processed the AJAX response, or, optionally, after `delay` milliseconds.  The code is automatically wrapped in a `try` block to catch and log errors.
 
-This method is implemented using jQuery [`.ajaxComplete()`](http://api.jquery.com/ajaxcomplete/), and the callback code is passed the same three parameters as `.ajaxComplete()` handlers, plus one extra parameter `match`:
+This method is implemented using jQuery [`.ajaxComplete()`](https://api.jquery.com/ajaxcomplete/), and the callback code is passed the same three parameters as `.ajaxComplete()` handlers, plus one extra parameter `match`:
 
 * `event`: the jQuery `ajaxComplete` Event object.
-* `xhr`: the [jqXHR object](http://api.jquery.com/jQuery.ajax/#jqXHR), which extends the browser's native XMLHTTPRequest object.  For JSON requests, the returned data can be obtained using `$.parseJSON( xhr.responseText )`.
+* `xhr`: the [jqXHR object](https://api.jquery.com/jQuery.ajax/#jqXHR), which extends the browser's native XMLHTTPRequest object.  For JSON requests, the returned data can be obtained using `$.parseJSON( xhr.responseText )`.
 * `settings`: the options passed to the jQuery `.ajax()` call used to make this request.  The `settings.url` property contains the URL the request was made to (and which `regex` is matched against).
 * `match`: the result of matching `regex` against `settings.url`, as returned by [`RegExp.exec()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp/exec).
 
@@ -135,14 +131,6 @@ Tip: The `SOUP.forEachTextNode()` utility method is useful for implementing cont
 		} );
 	}, 'example content filter' );
 
-### `SOUP.hookChat( code, key )`
-
-A low-level interface for monitoring incoming chat events, whether delivered over AJAX or WebSockets.  The callback function `code` is executed (using `SOUP.try()` with the given `key`) whenever a new chat event arrives, and is passed the following arguments:
-
-* `data`: the JSON string containing the delivered data.  Use `$.parseJSON(data)` to decode it.  See [this meta.SE thread](http://meta.stackexchange.com/q/218343/174699) for some reverse-engineered information on the structure and meaning of this data.
-* `source`: a string, either `"ajax"` or `"websocket"`, identifying the source of this data.
-* `url` (for events delivered over AJAX only): the URL of the AJAX endpoint this data was requested from.  Note that, besides normal chat events, SOUP also captures some other chat-related AJAX requests that seem to use a slightly different data format.  This parameter may be useful for telling them apart.
-
 ### `SOUP.subscribeToQuestion( code, key )`
 
 This method lets fixes hook into the `StackExchange.realtime` WebSocket-based notification system, which is used to report new posts, edits and comments and for live update of post scores and answer accept status.  The callback function `code` is executed (using `SOUP.try()` with the given `key`) whenever a new realtime notification for the currently viewed question arrives.
@@ -164,6 +152,6 @@ Depending on the type of the action, various other properties may be present in 
 * `data.commentid`: for `"comment-add"` actions, the ID of the comment that was posted.
 * `data.score`: for `"score"` actions, the new score of the post.
 
-(Note: The information above about the notification JSON format is based on live observations and on the SE realtime code included in [full.en.js](http://cdn-dev.sstatic.net/Js/full.en.js), and of course is subject to change by SE without notice.)
+(Note: The information above about the notification JSON format is based on live observations and on the SE realtime code included in [full.en.js](https://cdn-dev.sstatic.net/Js/full.en.js), and of course is subject to change by SE without notice.)
 
 > **TODO:** There isn't yet any SOUP method for hooking into other `StackExchange.realtime` streams, like the topbar stream used to report new inbox notifications and achievements.  This could be added if and when needed.
